@@ -1,0 +1,247 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignSense — Real-Time Sign Language Translator</title>
+  <meta name="description" content="Real-time sign language to text translator with AI-powered sentence construction. Train your own signs and communicate naturally." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+  
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.4/dist/knn-classifier.min.js"></script>
+</head>
+<body>
+  
+  <header class="app-header">
+    <div class="logo">
+      <span class="logo-icon">🤟</span>
+      <span class="logo-text">Sign<span class="neon">Sense</span></span>
+    </div>
+    <div class="header-controls">
+      <div id="statusPill" class="status-pill status-loading">
+        <span class="status-dot"></span>
+        <span id="statusText">Loading AI…</span>
+      </div>
+      <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Open settings">⚙️</button>
+    </div>
+  </header>
+
+  
+  <main class="app-grid">
+
+    
+    <section class="panel camera-panel" aria-label="Webcam feed">
+      <div class="panel-header">
+        <h2 class="panel-title">Camera</h2>
+        <div class="cam-badges">
+          <span id="badgeRight" class="badge badge-off">✋ Right</span>
+          <span id="badgeLeft"  class="badge badge-off">🤚 Left</span>
+          <span id="badgeFace"  class="badge badge-off">😐 Face</span>
+          <span id="fpsBadge"   class="badge badge-dim">-- FPS</span>
+        </div>
+      </div>
+      <div class="cam-viewport">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div id="noHandOverlay" class="no-hand-overlay">
+          <div class="no-hand-icon">✋</div>
+          <p>Show your hand to the camera</p>
+        </div>
+      </div>
+      <div class="live-prediction-bar">
+        <div class="pred-label-row">
+          <span class="pred-caption">Detecting:</span>
+          <span id="predLabel" class="pred-label">—</span>
+          <span id="predConf" class="pred-conf">0%</span>
+        </div>
+        <div class="conf-track">
+          <div id="confFill" class="conf-fill"></div>
+        </div>
+        <div class="hold-progress-row">
+          <span class="pred-caption" id="stabilityLabel">Stability:</span>
+          <div class="hold-track">
+            <div id="holdFill" class="hold-fill"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="expr-panel" id="exprPanel">
+        <div class="expr-panel-title">Expression</div>
+        <div class="emo-row"><span class="emo-icon">😊</span><span class="emo-n">Happy</span><div class="expr-track"><div id="emo-happiness" class="emo-bar" style="background:#facc15"></div></div><span id="emo-happiness-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😲</span><span class="emo-n">Surprise</span><div class="expr-track"><div id="emo-surprise" class="emo-bar" style="background:#00f2fe"></div></div><span id="emo-surprise-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😨</span><span class="emo-n">Fear</span><div class="expr-track"><div id="emo-fear" class="emo-bar" style="background:#818cf8"></div></div><span id="emo-fear-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😠</span><span class="emo-n">Anger</span><div class="expr-track"><div id="emo-anger" class="emo-bar" style="background:#ef4444"></div></div><span id="emo-anger-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">🤢</span><span class="emo-n">Disgust</span><div class="expr-track"><div id="emo-disgust" class="emo-bar" style="background:#4ade80"></div></div><span id="emo-disgust-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😢</span><span class="emo-n">Sad</span><div class="expr-track"><div id="emo-sad" class="emo-bar" style="background:#60a5fa"></div></div><span id="emo-sad-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😑</span><span class="emo-n">Neutral</span><div class="expr-track"><div id="emo-neutral" class="emo-bar" style="background:#94a3b8"></div></div><span id="emo-neutral-pct" class="emo-pct">—</span></div>
+        <div class="emo-row"><span class="emo-icon">😒</span><span class="emo-n">Contempt</span><div class="expr-track"><div id="emo-contempt" class="emo-bar" style="background:#f97316"></div></div><span id="emo-contempt-pct" class="emo-pct">—</span></div>
+      </div>
+      <div class="cam-actions">
+        <button id="trainBtn" class="btn btn-secondary">✏️ Train Signs</button>
+        <button id="clearBtn" class="btn btn-ghost">🗑️ Clear</button>
+      </div>
+    </section>
+
+    
+    <section class="panel buffer-panel" aria-label="Recognized words">
+      <div class="panel-header">
+        <h2 class="panel-title">Sign Stream</h2>
+        <span id="wordCount" class="badge badge-dim">0 words</span>
+      </div>
+      <div id="wordBuffer" class="word-buffer">
+        <div class="buffer-placeholder">
+          <span class="placeholder-icon">👋</span>
+          <p>Recognized signs will appear here as you sign…</p>
+        </div>
+      </div>
+      <div class="buffer-footer">
+        <button id="undoBtn" class="btn btn-ghost btn-sm">↩ Undo Last</button>
+        <button id="buildSentenceBtn" class="btn btn-primary btn-sm">✨ Build Sentence</button>
+      </div>
+    </section>
+
+    
+    <section class="panel sentence-panel" aria-label="NLP sentence output">
+      <div class="panel-header">
+        <h2 class="panel-title">Sentence Output</h2>
+        <div class="nlp-badge">
+          <span class="badge badge-neon" id="nlpModeBadge">🤖 AI</span>
+        </div>
+      </div>
+      <div id="sentenceDisplay" class="sentence-display">
+        <p id="sentenceText" class="sentence-text placeholder-text">Your sentence will appear here after you sign a sequence of words…</p>
+      </div>
+      <div class="sentence-actions">
+        <button id="copyBtn" class="btn btn-ghost btn-sm" title="Copy to clipboard">📋 Copy</button>
+        <button id="speakBtn" class="btn btn-ghost btn-sm" title="Text to speech">🔊 Speak</button>
+        <button id="clearSentenceBtn" class="btn btn-ghost btn-sm">🗑️ Clear</button>
+      </div>
+      
+      <div class="history-section">
+        <h3 class="history-title">History</h3>
+        <ul id="historyList" class="history-list">
+          <li class="history-empty">No sentences yet.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  
+  <div id="trainingOverlay" class="drawer-overlay hidden" role="dialog" aria-modal="true" aria-label="Training mode">
+    <div class="training-drawer">
+      <div class="drawer-header">
+        <h2 class="drawer-title">✏️ Train a New Sign</h2>
+        <button id="closeTrainBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="train-camera-wrap">
+          <video id="trainWebcam" autoplay playsinline muted></video>
+          <canvas id="trainOverlay"></canvas>
+          <div id="trainCountdown" class="train-countdown hidden"></div>
+        </div>
+        <div class="train-controls">
+          <div class="form-group">
+            <label for="signLabel" class="form-label">Sign Label (word)</label>
+            <input type="text" id="signLabel" class="form-input" placeholder="e.g. HELLO" maxlength="20" />
+          </div>
+          
+          <label class="dynamic-toggle-row">
+            <div class="dynamic-toggle-wrap">
+              <input type="checkbox" id="dynamicToggle" class="dynamic-chk" />
+              <span class="dynamic-slider"></span>
+            </div>
+            <span class="dynamic-label">
+              🏃 Dynamic Sign <span class="dynamic-hint">(move your hand during capture)</span>
+            </span>
+          </label>
+          <div class="sample-progress">
+            <div class="sample-progress-row">
+              <span id="sampleCount" class="sample-count">0 / 30 samples</span>
+              <span id="sampleStatus" class="sample-status">Ready</span>
+            </div>
+            <div class="sample-track">
+              <div id="sampleFill" class="sample-fill"></div>
+            </div>
+          </div>
+          <div class="train-btn-row">
+            <button id="captureBtn" class="btn btn-primary" disabled>▶ Start Capture</button>
+            <button id="saveSignBtn" class="btn btn-neon" disabled>💾 Save Sign</button>
+          </div>
+          <div class="trained-signs-section">
+            <h3 class="trained-title">Trained Signs <span id="trainedCount" class="badge badge-dim">0</span></h3>
+            <div id="trainedList" class="trained-list">
+              <p class="trained-empty">No signs trained yet. Add your first one above!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div id="settingsOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="settings-modal">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ Settings</h2>
+        <button id="closeSettingsBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="setting-label">Confidence Threshold</label>
+          <div class="slider-row">
+            <input type="range" id="confThreshold" min="0.5" max="0.99" step="0.01" value="0.7" class="slider" />
+            <span id="confThresholdVal" class="slider-val">70%</span>
+          </div>
+          <p class="setting-hint">Only commit a sign if the model is at least this confident.</p>
+        </div>
+        <div class="setting-group">
+          <label class="setting-label">Hold Duration (seconds)</label>
+          <div class="slider-row">
+            <input type="range" id="holdDuration" min="0.5" max="3" step="0.1" value="1.5" class="slider" />
+            <span id="holdDurationVal" class="slider-val">1.5s</span>
+          </div>
+          <p class="setting-hint">How long to hold a sign before it is committed as a word.</p>
+        </div>
+        <div class="setting-group">
+          <label class="setting-label">Sentence Pause (seconds)</label>
+          <div class="slider-row">
+            <input type="range" id="sentencePause" min="1" max="5" step="0.5" value="3" class="slider" />
+            <span id="sentencePauseVal" class="slider-val">3.0s</span>
+          </div>
+          <p class="setting-hint">Idle time after last sign before the sentence is auto-built.</p>
+        </div>
+          <div class="setting-group">
+            <label class="setting-label">Gemini API Key <span style="font-weight:400;opacity:0.6">(optional — for highest quality)</span></label>
+            <input type="password" id="geminiKey" class="form-input" placeholder="AIza… (leave blank to use free AI)" />
+            <p class="setting-hint">🤖 <strong>Free AI is on by default</strong> — sentences are built using Pollinations.ai (GPT-4o-mini, no key needed). Add a Gemini key for premium quality.</p>
+          </div>
+        <div class="modal-actions">
+          <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
+          <button id="clearModelBtn" class="btn btn-danger">🗑️ Reset Trained Model</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  
+  <script src="mediapipe.js"></script>
+  <script src="classifier.js"></script>
+  <script src="nlp.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
