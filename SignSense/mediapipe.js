@@ -1,4 +1,4 @@
-﻿const HandTracker = (() => {
+const HandTracker = (() => {
   const VECTOR_SIZE = 136;
 
   const COLORS = {
@@ -190,10 +190,10 @@
 
       if (results.multiHandLandmarks) {
         results.multiHandLandmarks.forEach((lm, i) => {
-          const label = results.multiHandedness?.[i]?.label ?? 'Left';
-          drawHand(ctx, lm, label, W, H);
-          if (label === 'Left')  { leftLm  = lm; rightHandDetected = true; }
-          else                   { rightLm = lm; leftHandDetected  = true; }
+          const mpLabel = results.multiHandedness?.[i]?.label ?? 'Left';
+          drawHand(ctx, lm, mpLabel, W, H);
+          if (mpLabel === 'Left')  { rightLm = lm; rightHandDetected = true; }
+          else                     { leftLm  = lm; leftHandDetected  = true; }
         });
       }
 

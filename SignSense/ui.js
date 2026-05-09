@@ -1,4 +1,4 @@
-﻿const UI = (() => {
+const UI = (() => {
 
   const els = {
     statusPill:       () => document.getElementById('statusPill'),
@@ -394,10 +394,10 @@
 
   function getSettings() {
     return {
-      confThreshold: parseFloat(els.confThreshold().value),
-      holdDuration:  parseFloat(els.holdDuration().value),
-      sentencePause: parseFloat(els.sentencePause().value),
-      geminiKey:     els.geminiKey().value.trim(),
+      confThreshold:  parseFloat(els.confThreshold().value),
+      holdDuration:   parseFloat(els.holdDuration().value),
+      sentencePause:  parseFloat(els.sentencePause().value),
+      geminiKey:      els.geminiKey().value.trim(),
     };
   }
 
@@ -432,6 +432,23 @@
     });
   }
 
+  function toggleTheme() {
+    const html = document.documentElement;
+    const isLight = html.getAttribute('data-theme') === 'light';
+    if (isLight) {
+      html.removeAttribute('data-theme');
+      localStorage.setItem('signsense-theme', 'dark');
+    } else {
+      html.setAttribute('data-theme', 'light');
+      localStorage.setItem('signsense-theme', 'light');
+    }
+  }
+
+  function bindThemeToggle() {
+    const btn = document.getElementById('themeToggleBtn');
+    if (btn) btn.addEventListener('click', toggleTheme);
+  }
+
   return {
     setStatus, setDetectionState, setFps,
     setPrediction, setHoldProgress, setExpressionState,
@@ -441,5 +458,6 @@
     openTraining, closeTraining,
     setSampleProgress, resetSampleProgress, setCaptureEnabled, showCountdown, updateTrainedList,
     openSettings, closeSettings, getSettings, loadSettings, bindSliders,
+    toggleTheme, bindThemeToggle,
   };
 })();

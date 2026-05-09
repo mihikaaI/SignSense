@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
 
   const SETTINGS_KEY = 'signsense_settings';
 
@@ -33,6 +33,7 @@
     } catch(e) {}
     UI.loadSettings(settings);
     UI.bindSliders();
+    UI.bindThemeToggle();
 
     try {
       const labels = await SignClassifier.init();
@@ -111,6 +112,8 @@
 
     UI.setPrediction(result.label, result.confidence);
 
+    const now = Date.now();
+
     if (SignClassifier.isDynamic(result.label)) {
 
       voteBuffer.push(result.label);
@@ -140,7 +143,6 @@
     } else {
 
       voteBuffer = [];
-      const now      = Date.now();
       const stability = computeStability();
       const isStable  = stability < STABILITY_THRESHOLD;
 
@@ -344,8 +346,12 @@
     if (captureInterval) { clearInterval(captureInterval); captureInterval = null; }
   }
 
-  function saveCurrentSign() {
-    const ok = SignClassifier.save();
+  async function saveCurrentSign() {
+    const ok = await SignClassifier.save();
+    if (ok === 'quota') {
+      UI.showToast('⚠️ Storage full! Export your model and clear old data.', 'error', 5000);
+      return;
+    }
     if (ok) {
       const label   = document.getElementById('signLabel').value.trim().toUpperCase();
       const isDyn   = document.getElementById('dynamicToggle')?.checked ?? false;
@@ -361,8 +367,8 @@
     }
   }
 
-  function deleteSign(label) {
-    SignClassifier.removeClass(label);
+  async function deleteSign(label) {
+    await SignClassifier.removeClass(label);
     UI.updateTrainedList(SignClassifier.getExampleCounts(), deleteSign);
     UI.showToast(`Deleted sign: ${label}`, 'info');
   }
@@ -382,13 +388,38 @@
     document.getElementById('settingsBtn').addEventListener('click', UI.openSettings);
     document.getElementById('closeSettingsBtn').addEventListener('click', UI.closeSettings);
     document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
-    document.getElementById('clearModelBtn').addEventListener('click', () => {
+    document.getElementById('clearModelBtn').addEventListener('click', async () => {
       if (confirm('Reset ALL trained signs? This cannot be undone.')) {
-        SignClassifier.reset();
+        await SignClassifier.reset();
         UI.updateTrainedList({}, deleteSign);
         UI.showToast('Model reset.', 'info');
         UI.closeSettings();
       }
+    });
+
+    document.getElementById('exportModelBtn').addEventListener('click', () => {
+      const ok = SignClassifier.exportModel();
+      if (ok) UI.showToast('📥 Model exported!', 'success');
+      else    UI.showToast('No model to export.', 'info');
+    });
+
+    const importInput = document.getElementById('importModelInput');
+    document.getElementById('importModelBtn').addEventListener('click', () => {
+      importInput.click();
+    });
+    importInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text   = await file.text();
+        const labels = await SignClassifier.importModel(text);
+        UI.updateTrainedList(SignClassifier.getExampleCounts(), deleteSign, SignClassifier.isDynamic);
+        UI.showToast(`📤 Imported ${labels.length} sign${labels.length !== 1 ? 's' : ''}!`, 'success');
+        UI.closeSettings();
+      } catch (err) {
+        UI.showToast('Import failed: ' + err.message, 'error');
+      }
+      importInput.value = '';
     });
     document.getElementById('settingsOverlay').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) UI.closeSettings();
@@ -438,6 +469,51 @@
     });
 
     document.getElementById('saveSignBtn').addEventListener('click', saveCurrentSign);
+
+    bindOnboarding();
+  }
+
+  function bindOnboarding() {
+    const ONBOARDING_KEY = 'signsense-onboarding-done';
+    if (localStorage.getItem(ONBOARDING_KEY)) return;
+
+    const overlay = document.getElementById('onboardingOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+
+    const steps     = overlay.querySelectorAll('.onboarding-step');
+    const dots      = overlay.querySelectorAll('.onboarding-dot');
+    const nextBtn   = document.getElementById('onboardingNext');
+    const skipBtn   = document.getElementById('onboardingSkip');
+    let current = 0;
+
+    function showStep(i) {
+      steps.forEach((s, idx) => {
+        s.classList.toggle('active', idx === i);
+      });
+      dots.forEach((d, idx) => {
+        d.classList.toggle('active', idx === i);
+      });
+      nextBtn.textContent = i === steps.length - 1 ? 'Get Started 🚀' : 'Next →';
+    }
+
+    nextBtn.addEventListener('click', () => {
+      if (current < steps.length - 1) {
+        current++;
+        showStep(current);
+      } else {
+        dismiss();
+      }
+    });
+
+    skipBtn.addEventListener('click', dismiss);
+
+    function dismiss() {
+      overlay.classList.add('hidden');
+      localStorage.setItem(ONBOARDING_KEY, '1');
+    }
+
+    showStep(0);
   }
 
   if (document.readyState === 'loading') {

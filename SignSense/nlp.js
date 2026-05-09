@@ -1,4 +1,4 @@
-﻿const NLPEngine = (() => {
+const NLPEngine = (() => {
 
   const PRONOUN = {
     'I':'I','YOU':'you','HE':'he','SHE':'she','IT':'it',
@@ -24,24 +24,29 @@
     return tokens.filter(Boolean).join(' ') + '.';
   }
 
-  async function pollinationsComplete(words) {
+  function _buildSystemPrompt(language) {
+    const lang = language || 'English';
+    return (
+      'You are an expert sign language interpreter. ' +
+      'The user gives you a sequence of sign language gloss words (all caps). ' +
+      `Convert them into one natural, grammatically correct ${lang} sentence. ` +
+      'Output ONLY the sentence — no explanation, no quotes, no extra text.'
+    );
+  }
+
+  function _buildUserPrompt(words, language) {
+    const lang = language || 'English';
+    return `Gloss: ${words.join(' ')}\n${lang} sentence:`;
+  }
+
+  async function pollinationsComplete(words, language) {
     const resp = await fetch('https://text.pollinations.ai/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: [
-          {
-            role: 'system',
-            content:
-              'You are an expert sign language interpreter. ' +
-              'The user gives you a sequence of sign language gloss words (all caps). ' +
-              'Convert them into one natural, grammatically correct English sentence. ' +
-              'Output ONLY the sentence — no explanation, no quotes, no extra text.',
-          },
-          {
-            role: 'user',
-            content: `Gloss: ${words.join(' ')}\nEnglish sentence:`,
-          },
+          { role: 'system', content: _buildSystemPrompt(language) },
+          { role: 'user',   content: _buildUserPrompt(words, language) },
         ],
         model: 'openai',
         seed: 42,
@@ -52,16 +57,17 @@
     const raw = (await resp.text()).trim();
     if (!raw) throw new Error('Empty response from Pollinations');
 
-    return raw.replace(/^["""''`]+|["""''`]+$/g, '').trim();
+    return raw.replace(/^[""\u201c''\u2018`]+|[""\u201d''\u2019`]+$/g, '').trim();
   }
 
-  async function geminiComplete(words, apiKey) {
+  async function geminiComplete(words, apiKey, language) {
+    const lang = language || 'English';
     const prompt =
       'You are an expert sign language interpreter.\n' +
       'Convert these sign language gloss words into one natural, ' +
-      'grammatically correct English sentence.\n' +
+      `grammatically correct ${lang} sentence.\n` +
       'Output ONLY the sentence — no explanation, no extra text.\n\n' +
-      `Gloss: ${words.join(' ')}\nEnglish:`;
+      `Gloss: ${words.join(' ')}\n${lang}:`;
 
     const url =
       `https://generativelanguage.googleapis.com/v1beta/` +
@@ -80,16 +86,17 @@
     const data = await resp.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!text) throw new Error('Empty Gemini response');
-    return text.replace(/^["""''`]+|["""''`]+$/g, '').trim();
+    return text.replace(/^[""\u201c''\u2018`]+|[""\u201d''\u2019`]+$/g, '').trim();
   }
 
-  
-  async function buildSentence(words, apiKey) {
+  async function buildSentence(words, apiKey, language) {
     if (!words || words.length === 0) return { sentence: '', source: 'offline' };
+
+    const lang = language || 'English';
 
     if (apiKey && apiKey.trim().length > 10) {
       try {
-        const s = await geminiComplete(words, apiKey.trim());
+        const s = await geminiComplete(words, apiKey.trim(), lang);
         return { sentence: s, source: 'gemini' };
       } catch (e) {
         console.warn('[NLP] Gemini failed, trying Pollinations:', e.message);
@@ -97,7 +104,7 @@
     }
 
     try {
-      const s = await pollinationsComplete(words);
+      const s = await pollinationsComplete(words, lang);
       return { sentence: s, source: 'ai' };
     } catch (e) {
       console.warn('[NLP] Pollinations failed, using offline formatter:', e.message);

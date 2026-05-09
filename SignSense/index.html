@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -9,6 +9,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply saved theme before first paint to prevent flash
+    (function() {
+      const saved = localStorage.getItem('signsense-theme');
+      if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+    })();
+  </script>
 
   
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
@@ -32,6 +39,10 @@
         <span class="status-dot"></span>
         <span id="statusText">Loading AI…</span>
       </div>
+      <button id="themeToggleBtn" class="icon-btn theme-toggle-btn" title="Toggle theme" aria-label="Toggle light/dark theme">
+        <span class="theme-icon-sun">☀️</span>
+        <span class="theme-icon-moon">🌙</span>
+      </button>
       <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Open settings">⚙️</button>
     </div>
   </header>
@@ -221,6 +232,7 @@
           </div>
           <p class="setting-hint">Idle time after last sign before the sentence is auto-built.</p>
         </div>
+
           <div class="setting-group">
             <label class="setting-label">Gemini API Key <span style="font-weight:400;opacity:0.6">(optional — for highest quality)</span></label>
             <input type="password" id="geminiKey" class="form-input" placeholder="AIza… (leave blank to use free AI)" />
@@ -230,6 +242,42 @@
           <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
           <button id="clearModelBtn" class="btn btn-danger">🗑️ Reset Trained Model</button>
         </div>
+        <div class="modal-actions" style="border-top: 1px solid var(--glass-border); padding-top: 1rem;">
+          <button id="exportModelBtn" class="btn btn-neon">📥 Export Model</button>
+          <button id="importModelBtn" class="btn btn-secondary">📤 Import Model</button>
+          <input type="file" id="importModelInput" accept=".json" hidden />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Onboarding Overlay -->
+  <div id="onboardingOverlay" class="onboarding-overlay hidden" role="dialog" aria-modal="true" aria-label="Welcome tutorial">
+    <div class="onboarding-card">
+      <div class="onboarding-step active">
+        <div class="onboarding-icon">✏️</div>
+        <h2 class="onboarding-title">Train Your Signs</h2>
+        <p class="onboarding-desc">Click <strong>Train Signs</strong> to teach SignSense your hand gestures. Hold your hand up and capture 30 samples per sign.</p>
+      </div>
+      <div class="onboarding-step">
+        <div class="onboarding-icon">🤟</div>
+        <h2 class="onboarding-title">Sign to Translate</h2>
+        <p class="onboarding-desc">After training, hold a sign steady in front of the camera. When detected with high confidence, it appears as a word tile in the <strong>Sign Stream</strong>.</p>
+      </div>
+      <div class="onboarding-step">
+        <div class="onboarding-icon">✨</div>
+        <h2 class="onboarding-title">AI Builds Sentences</h2>
+        <p class="onboarding-desc">Your word tiles are automatically combined into natural English sentences using AI. Copy, speak, or share the result!</p>
+      </div>
+      <div class="onboarding-dots">
+        <span class="onboarding-dot active"></span>
+        <span class="onboarding-dot"></span>
+        <span class="onboarding-dot"></span>
+      </div>
+      <div class="onboarding-actions">
+        <button id="onboardingSkip" class="btn btn-ghost btn-sm">Skip</button>
+        <button id="onboardingNext" class="btn btn-primary">Next →</button>
       </div>
     </div>
   </div>
