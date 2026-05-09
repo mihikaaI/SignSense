@@ -8,7 +8,7 @@
 
 SignSense is a web application that uses your **webcam** to recognise sign language gestures in real time and convert them into grammatically correct English sentences using AI.
 
-The key thing that makes it different from other sign language apps:
+The key things that make it different from other sign language apps:
 
 - **You train it yourself** — it works for any sign language, any user, any gesture
 - **No server, no cloud, no installation** — everything runs in your browser
@@ -25,12 +25,16 @@ The key thing that makes it different from other sign language apps:
 | 🤲 Two-hand tracking | Tracks left and right hands independently with colour-coded overlays |
 | 😐 Facial expression detection | Reads 8 universal emotions from your face (Happy, Sad, Angry, Fearful, Surprised, Disgusted, Neutral, Contempt) |
 | 🧠 In-browser AI training | Record your own signs and train the model without any code |
-| 💾 Persistent model | Your trained signs are saved in the browser and reload automatically |
+| 💾 Persistent model | Your trained signs are saved in **IndexedDB** and reload automatically |
 | 🏃 Dynamic sign support | Motion-based signs (like waving HELLO) work via a special voting mode |
 | 🤖 AI sentence builder | Signs → proper English sentences, powered by free AI (no API key needed) |
 | 🔊 Text-to-speech | Speak the translated sentence aloud |
 | 📋 Copy to clipboard | One click to copy the output |
 | ⌨️ Spacebar shortcut | Hands-free capture toggle during training |
+| 📥 Export / 📤 Import model | Save your trained dataset as a `.json` file and reload it on any device |
+| 🌙 Light / Dark theme | Toggle between dark and light mode — preference is remembered |
+| 📜 Sentence history | Previous sentences are listed below the output panel |
+| 🎓 Onboarding tutorial | A 3-step guided walkthrough shown the first time you open the app |
 
 ---
 
@@ -64,7 +68,7 @@ The key thing that makes it different from other sign language apps:
 2. Form a sign in front of the camera
 3. Watch the **Stability bar** fill up:
    - 🟡 Yellow = hands are settling
-   - 🟢 Green = recognised, committing in...
+   - 🟢 Green = recognised, committing in…
 4. The sign word appears as a tile in the **Sign Stream** panel
 5. After a pause, the tiles are automatically assembled into an English sentence
 
@@ -79,6 +83,7 @@ The key thing that makes it different from other sign language apps:
 - The sentence appears in the **Sentence Output** panel
 - Click **🔊 Speak** for text-to-speech
 - Click **📋 Copy** to copy it to your clipboard
+- Previous sentences are kept in the **History** list below
 
 ---
 
@@ -93,7 +98,13 @@ Open **⚙️ Settings** from the top-right corner to adjust:
 | Sentence Pause | 3.0s | Idle time after last sign before auto-building the sentence |
 | Gemini API Key | (blank) | Optional: use Gemini for higher-quality sentences |
 
-> The **Reset Trained Model** button wipes all saved signs and starts fresh.
+Additional actions in Settings:
+
+| Button | What it does |
+|---|---|
+| 🗑️ Reset Trained Model | Wipes all saved signs and starts fresh |
+| 📥 Export Model | Downloads your entire trained dataset as a `.json` file |
+| 📤 Import Model | Loads a previously exported `.json` dataset |
 
 ---
 
@@ -132,9 +143,13 @@ When you train a sign, each captured frame adds one 136-number vector to a datas
 - The sign whose training data is closest (by Euclidean distance) wins
 - A confidence score is returned
 
-Your trained model is stored in `localStorage` in your browser — it persists between sessions automatically.
+### 4. Model Storage — IndexedDB
 
-### 4. Static vs Dynamic Recognition
+Your trained model is stored in **IndexedDB** (the browser's built-in structured storage database), which supports much larger payloads than `localStorage`. On first load, any data found in the old `localStorage` format is automatically migrated to IndexedDB and the old keys are cleaned up.
+
+The model is versioned (`v2_136`) — if a version mismatch is detected on load, the stale data is discarded gracefully rather than crashing.
+
+### 5. Static vs Dynamic Recognition
 
 **Static signs** (like letters or held handshapes):
 - The system detects when your hands stop moving (stability check over the last 10 frames)
@@ -145,7 +160,7 @@ Your trained model is stored in `localStorage` in your browser — it persists b
 - If 65% of frames agree on the same label → commit
 - No stability required — the motion itself is the sign
 
-### 5. AI Sentence Builder
+### 6. AI Sentence Builder
 
 When signs are committed one by one (`I`, `WANT`, `WATER`), the NLP engine converts the gloss sequence into a natural English sentence. It tries three tiers:
 
@@ -153,7 +168,7 @@ When signs are committed one by one (`I`, `WANT`, `WATER`), the NLP engine conve
 2. **Pollinations.ai** — a free public AI API using GPT-4o-mini (no key needed, works by default)
 3. **Smart formatter** — offline fallback that handles casing, pronouns, and articles cleanly
 
-### 6. Facial Expression Panel
+### 7. Facial Expression Panel
 
 The 10 face features are mapped to **8 universal Ekman emotions** in real time using a scoring formula that combines:
 - Eye Aspect Ratio (EAR) — how open your eyes are
@@ -169,13 +184,13 @@ These are displayed as live percentage bars, with the dominant emotion highlight
 ## 🗂️ Project Files
 
 ```
-PBL/
+SignSense/
 ├── index.html        — App structure and CDN imports
-├── styles.css        — Complete design system (dark mode, glassmorphism)
+├── styles.css        — Complete design system (dark mode, glassmorphism, light theme)
 ├── mediapipe.js      — Webcam → 136-float feature vector pipeline
-├── classifier.js     — KNN classifier + localStorage persistence
+├── classifier.js     — KNN classifier + IndexedDB persistence + export/import
 ├── nlp.js            — 3-tier AI sentence builder
-├── ui.js             — All DOM updates, emotion scoring, UI state
+├── ui.js             — All DOM updates, emotion scoring, UI state, onboarding
 └── app.js            — Main orchestrator: boots, routes frames, manages modes
 ```
 
@@ -226,7 +241,7 @@ SignSense is **language-agnostic** — it works for any sign language because yo
 - Train **ISL signs** → it recognises ISL
 - Train **custom gestures** → it recognises those too
 
-The NLP engine is tuned for converting sign gloss (sequences of content words) into English sentences. If you're translating a non-English sign language, the output will still be in English for now.
+The NLP engine is tuned for converting sign gloss (sequences of content words) into English sentences.
 
 ---
 
@@ -234,18 +249,8 @@ The NLP engine is tuned for converting sign gloss (sequences of content words) i
 
 - **Nothing leaves your device** except sentence text sent to Pollinations.ai / Gemini for NLP
 - Your webcam feed is processed entirely locally — no video is uploaded anywhere
-- Your trained model is stored in your browser's `localStorage` — it never leaves your machine
+- Your trained model is stored in your browser's **IndexedDB** — it never leaves your machine
 - No login, no account, no tracking
-
----
-
-## 🛠️ Potential Improvements
-
-- Export / import trained models as JSON files (share your dataset with others)
-- Continuous signing without commit pauses (temporal sequence model)
-- Upgrade classifier to a small CNN trained on sequences for higher accuracy on dynamic signs
-- Multi-language sentence output (not just English)
-- Fingerspelling mode (letter-by-letter recognition)
 
 ---
 
@@ -257,4 +262,5 @@ This project was built as a **Project-Based Learning (PBL)** submission demonstr
 - In-browser machine learning (TensorFlow.js KNN)
 - Multi-modal sensing (hands + face simultaneously)
 - Natural language processing pipeline (rule-based + AI)
+- Robust browser storage with IndexedDB + automatic migration
 - Accessible design with no server dependency
